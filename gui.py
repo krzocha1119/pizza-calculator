@@ -279,8 +279,8 @@ class PizzaCalculatorWindow(QMainWindow):
         )
         icon_path = "/home/kszunio/pizza_calculator/pizza-icon.svg"
         self.setWindowIcon(QIcon(icon_path))
-        self.resize(1100, 780)
-        self.setMinimumSize(950, 650)
+        self.resize(1240, 800)
+        self.setMinimumSize(1000, 680)
         self.setStyleSheet(DARK_STYLESHEET)
 
         self.last_result: PizzaCalculationResult | None = None
@@ -291,17 +291,14 @@ class PizzaCalculatorWindow(QMainWindow):
         central_widget = QWidget(self)
         self.setCentralWidget(central_widget)
         main_layout = QHBoxLayout(central_widget)
-        main_layout.setContentsMargins(12, 12, 12, 12)
-        main_layout.setSpacing(12)
+        main_layout.setContentsMargins(14, 14, 14, 14)
+        main_layout.setSpacing(14)
 
-        # Left Column: Inputs (Scrollable)
-        left_scroll = QScrollArea()
-        left_scroll.setWidgetResizable(True)
-        left_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        # Left Column: Inputs (Full width, no unnecessary scrollbar)
         left_container = QWidget()
         left_layout = QVBoxLayout(left_container)
-        left_layout.setContentsMargins(0, 0, 8, 0)
-        left_layout.setSpacing(10)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setSpacing(8)
 
         # Title Banner
         banner = QFrame()
@@ -520,10 +517,6 @@ class PizzaCalculatorWindow(QMainWindow):
         left_layout.addWidget(group_time)
         left_layout.addStretch()
 
-        left_scroll.setWidget(left_container)
-        left_scroll.setMinimumWidth(380)
-        left_scroll.setMaximumWidth(460)
-
         # Right Column: Results & Knowledge Base (Tabs)
         self.tabs = QTabWidget()
 
@@ -662,7 +655,7 @@ class PizzaCalculatorWindow(QMainWindow):
         self.tabs.addTab(tab_guide, "🎓 Kompendium Caputo Nuvola")
 
         # Layout Assembly
-        main_layout.addWidget(left_scroll)
+        main_layout.addWidget(left_container, stretch=1)
         main_layout.addWidget(self.tabs, stretch=1)
 
         # Wire Up Signals for Instant Live Calculation

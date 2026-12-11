@@ -108,6 +108,21 @@ class TestPizzaCalculatorModel(unittest.TestCase):
         self.assertTrue(len(res.schedule) >= 8)
         self.assertEqual(res.schedule[-1].timestamp, target)
 
+    def test_schedule_respects_short_rt(self) -> None:
+        """Room-temperature stages must not exceed the RT time the user entered."""
+        target = datetime(2026, 11, 15, 19, 0, 0)
+        for rt, ct in [(1.0, 20.0), (0.5, 0.0), (2.0, 0.0), (4.0, 20.0), (8.0, 0.0)]:
+            inp = PizzaCalculationInput(
+                rt_hours=rt, ct_hours=ct, target_bake_time=target
+            )
+            sched = calculate_pizza_recipe(inp).schedule
+            puntata = next(s for s in sched if s.stage_type == "rest" and "Puntata" in s.title)
+            # puntata start -> bake time = RT hours + CT hours
+            elapsed_h = (target - puntata.timestamp).total_seconds() / 3600
+            self.assertAlmostEqual(elapsed_h, rt + ct, delta=0.01, msg=f"RT={rt} CT={ct}")
+            stamps = [s.timestamp for s in sched]
+            self.assertEqual(stamps, sorted(stamps))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -169,6 +169,14 @@ def generate_schedule(
         appretto_hours = max(2.0, total_rt * 0.6)
         puntata_rt_hours = max(1.0, total_rt - appretto_hours)
 
+    # The minimums above must never stretch the plan beyond the RT time the user
+    # entered (the yeast amount is calculated for exactly that RT). For very short
+    # RT, split it proportionally instead.
+    if appretto_hours + puntata_rt_hours > total_rt:
+        appretto_share = 0.7 if ct > 0 else 0.6
+        appretto_hours = total_rt * appretto_share
+        puntata_rt_hours = total_rt - appretto_hours
+
     bake_time = base_time
     staglio_time = bake_time - timedelta(hours=appretto_hours)
     fridge_out_time = staglio_time
@@ -306,6 +314,9 @@ def generate_schedule(
         )
     )
 
+    # Keep chronological order (e.g. oven preheat can fall before appretto
+    # starts when RT is very short). sort() is stable, so ties keep their order.
+    steps.sort(key=lambda s: s.timestamp)
     return steps
 
 

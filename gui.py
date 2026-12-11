@@ -6,12 +6,14 @@ live ingredient calculation, dynamic baking schedule, and an in-depth Caputo Nuv
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, timedelta
+from pathlib import Path
 import sys
 
-from PySide6.QtCore import Qt, QTime
-from PySide6.QtGui import QColor, QFont, QIcon, QKeySequence, QPalette, QShortcut
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QApplication,
     QCheckBox,
     QComboBox,
@@ -23,15 +25,12 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QMessageBox,
     QPushButton,
     QScrollArea,
     QSlider,
     QSpinBox,
-    QSplitter,
     QTabWidget,
     QTextEdit,
-    QTimeEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -49,6 +48,29 @@ QMainWindow, QWidget {
     color: #E2E8F0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 13px;
+}
+
+/* Labels & checkboxes must not paint their own dark box on top of cards */
+QLabel, QCheckBox {
+    background: transparent;
+}
+QCheckBox::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1px solid #4A5568;
+    border-radius: 3px;
+    background-color: #0F1217;
+}
+QCheckBox::indicator:hover {
+    border-color: #ED8936;
+}
+QCheckBox::indicator:checked {
+    background-color: #ED8936;
+    border-color: #FBD38D;
+}
+
+QScrollArea {
+    border: none;
 }
 
 /* Group Boxes / Cards */
@@ -81,7 +103,7 @@ QTabWidget::pane {
 QTabBar::tab {
     background: #1E232D;
     color: #A0AEC0;
-    padding: 10px 18px;
+    padding: 10px 16px;
     border: 1px solid #2D3748;
     border-bottom: none;
     border-top-left-radius: 6px;
@@ -109,12 +131,43 @@ QSpinBox, QDoubleSpinBox, QComboBox, QTimeEdit, QDateTimeEdit {
     font-size: 13px;
     selection-background-color: #DD6B20;
 }
-QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus {
+QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus, QTimeEdit:focus, QDateTimeEdit:focus {
     border: 1px solid #ED8936;
 }
-QComboBox::drop-down {
+QSpinBox:disabled, QDoubleSpinBox:disabled {
+    color: #4A5568;
+    border-color: #2D3748;
+}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+    width: 18px;
+    background-color: #1E232D;
+    border-left: 1px solid #3F4D63;
+}
+QAbstractSpinBox::up-button {
+    border-top-right-radius: 5px;
+}
+QAbstractSpinBox::down-button {
+    border-bottom-right-radius: 5px;
+}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+    background-color: #3A475C;
+}
+QAbstractSpinBox::up-arrow {
+    image: url(@ICONS@/arrow-up.svg);
+    width: 10px;
+    height: 6px;
+}
+QAbstractSpinBox::down-arrow, QComboBox::down-arrow, QDateTimeEdit::down-arrow {
+    image: url(@ICONS@/arrow-down.svg);
+    width: 10px;
+    height: 6px;
+}
+QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::down-arrow:disabled {
+    image: none;
+}
+QComboBox::drop-down, QDateTimeEdit::drop-down {
     border: none;
-    width: 20px;
+    width: 24px;
 }
 QComboBox QAbstractItemView {
     background-color: #1E232D;
@@ -175,8 +228,9 @@ QPushButton.primary:hover {
 QPushButton.preset {
     background-color: #1A202C;
     border: 1px solid #2D3748;
-    padding: 4px 8px;
-    font-size: 11px;
+    padding: 5px 6px;
+    font-size: 12px;
+    min-height: 18px;
 }
 QPushButton.preset:hover {
     border-color: #ED8936;
@@ -211,6 +265,9 @@ QTextEdit {
     line-height: 1.5;
 }
 """
+
+ICONS_DIR = Path(__file__).resolve().parent / "icons"
+DARK_STYLESHEET = DARK_STYLESHEET.replace("@ICONS@", ICONS_DIR.as_posix())
 
 
 class IngredientCard(QFrame):
@@ -253,20 +310,27 @@ class IngredientCard(QFrame):
         header_layout.addStretch()
 
         self.amount_label = QLabel(amount_text)
-        self.amount_label.setStyleSheet(
-            f"font-size: 22px; font-weight: 800; color: {accent_color}; margin-top: 2px;"
-        )
+        self._set_amount_color(accent_color)
 
         self.detail_label = QLabel(detail_text)
-        self.detail_label.setStyleSheet("font-size: 11px; color: #718096;")
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setStyleSheet("font-size: 11px; color: #A0AEC0;")
 
         layout.addLayout(header_layout)
         layout.addWidget(self.amount_label)
         layout.addWidget(self.detail_label)
+        layout.addStretch()
 
-    def update_values(self, amount: str, detail: str) -> None:
+    def _set_amount_color(self, color: str) -> None:
+        self.amount_label.setStyleSheet(
+            f"font-size: 22px; font-weight: 800; color: {color}; margin-top: 2px;"
+        )
+
+    def update_values(self, amount: str, detail: str, color: str | None = None) -> None:
         self.amount_label.setText(amount)
         self.detail_label.setText(detail)
+        if color:
+            self._set_amount_color(color)
 
 
 class PizzaCalculatorWindow(QMainWindow):
@@ -277,15 +341,25 @@ class PizzaCalculatorWindow(QMainWindow):
         self.setWindowTitle(
             "Kalkulator Ciasta do Pizzy Neapolitańskiej – Caputo Nuvola"
         )
-        icon_path = "/home/kszunio/pizza_calculator/pizza-icon.svg"
-        self.setWindowIcon(QIcon(icon_path))
-        self.resize(1240, 800)
-        self.setMinimumSize(1000, 680)
+        icon_path = Path(__file__).resolve().parent / "pizza-icon.svg"
+        self.setWindowIcon(QIcon(str(icon_path)))
+        self.resize(1280, 860)
+        self.setMinimumSize(1000, 640)
         self.setStyleSheet(DARK_STYLESHEET)
 
         self.last_result: PizzaCalculationResult | None = None
         self._init_ui()
+        # Create the status bar up front so the first "copied" message
+        # does not make the whole layout jump.
+        self.statusBar().setStyleSheet("color: #68D391;")
         self.calculate()
+
+    @staticmethod
+    def _slider_spin(spin: QAbstractSpinBox, width: int = 96) -> None:
+        """Spin box paired with a slider: wide enough for the value, no arrows."""
+        spin.setMinimumWidth(width)
+        spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        spin.setAlignment(Qt.AlignmentFlag.AlignRight)
 
     def _init_ui(self) -> None:
         central_widget = QWidget(self)
@@ -294,11 +368,17 @@ class PizzaCalculatorWindow(QMainWindow):
         main_layout.setContentsMargins(14, 14, 14, 14)
         main_layout.setSpacing(14)
 
-        # Left Column: Inputs (Full width, no unnecessary scrollbar)
+        # Left Column: Inputs. Wrapped in a scroll area that only shows a
+        # scrollbar when the window is too short, so widgets are never squashed.
         left_container = QWidget()
         left_layout = QVBoxLayout(left_container)
-        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.setContentsMargins(0, 0, 4, 0)
         left_layout.setSpacing(8)
+        left_scroll = QScrollArea()
+        left_scroll.setWidgetResizable(True)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        left_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        left_scroll.setWidget(left_container)
 
         # Title Banner
         banner = QFrame()
@@ -307,11 +387,12 @@ class PizzaCalculatorWindow(QMainWindow):
             QFrame {
                 background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 #7B341E, stop:1 #C05621);
                 border-radius: 8px;
-                padding: 10px;
             }
             """
         )
         banner_layout = QVBoxLayout(banner)
+        banner_layout.setContentsMargins(16, 12, 16, 12)
+        banner_layout.setSpacing(4)
         banner_title = QLabel("PIZZA NAPOLETANA CONTEMPORANEA")
         banner_title.setStyleSheet(
             "font-size: 14px; font-weight: 900; color: #FFF; letter-spacing: 1px;"
@@ -333,7 +414,8 @@ class PizzaCalculatorWindow(QMainWindow):
         self.spin_balls = QSpinBox()
         self.spin_balls.setRange(1, 40)
         self.spin_balls.setValue(4)
-        self.spin_balls.setFixedWidth(65)
+        self.spin_balls.setSuffix(" szt.")
+        self._slider_spin(self.spin_balls)
         self.slider_balls = QSlider(Qt.Orientation.Horizontal)
         self.slider_balls.setRange(1, 40)
         self.slider_balls.setValue(4)
@@ -348,7 +430,7 @@ class PizzaCalculatorWindow(QMainWindow):
         self.spin_weight.setRange(180, 360)
         self.spin_weight.setValue(270)
         self.spin_weight.setSuffix(" g")
-        self.spin_weight.setFixedWidth(75)
+        self._slider_spin(self.spin_weight)
         self.slider_weight = QSlider(Qt.Orientation.Horizontal)
         self.slider_weight.setRange(180, 360)
         self.slider_weight.setValue(270)
@@ -379,10 +461,11 @@ class PizzaCalculatorWindow(QMainWindow):
         rt_layout = QHBoxLayout()
         self.spin_rt = QDoubleSpinBox()
         self.spin_rt.setRange(0.5, 48.0)
+        self.spin_rt.setDecimals(1)
         self.spin_rt.setSingleStep(0.5)
         self.spin_rt.setValue(4.0)
         self.spin_rt.setSuffix(" h")
-        self.spin_rt.setFixedWidth(75)
+        self._slider_spin(self.spin_rt)
         self.slider_rt = QSlider(Qt.Orientation.Horizontal)
         self.slider_rt.setRange(1, 96)  # * 0.5
         self.slider_rt.setValue(8)
@@ -395,10 +478,11 @@ class PizzaCalculatorWindow(QMainWindow):
         ct_layout = QHBoxLayout()
         self.spin_ct = QDoubleSpinBox()
         self.spin_ct.setRange(0.0, 96.0)
+        self.spin_ct.setDecimals(0)
         self.spin_ct.setSingleStep(1.0)
         self.spin_ct.setValue(20.0)
         self.spin_ct.setSuffix(" h")
-        self.spin_ct.setFixedWidth(75)
+        self._slider_spin(self.spin_ct)
         self.slider_ct = QSlider(Qt.Orientation.Horizontal)
         self.slider_ct.setRange(0, 96)
         self.slider_ct.setValue(20)
@@ -425,14 +509,18 @@ class PizzaCalculatorWindow(QMainWindow):
         left_layout.addWidget(group_basic)
 
         # Group 2: Fine-Tuning & Flour Specs
-        group_advanced = QGroupBox("2. Receptura & Warunki Otoczenia")
+        # "&&" – a single "&" is treated by Qt as a keyboard-shortcut marker
+        group_advanced = QGroupBox("2. Receptura && Warunki Otoczenia")
         adv_layout = QGridLayout(group_advanced)
         adv_layout.setSpacing(8)
+        adv_layout.setColumnStretch(2, 1)
 
         # Hydration
         adv_layout.addWidget(QLabel("Hydratacja:"), 0, 0)
         self.spin_hydration = QDoubleSpinBox()
         self.spin_hydration.setRange(58.0, 80.0)
+        self.spin_hydration.setDecimals(1)
+        self.spin_hydration.setMinimumWidth(110)
         self.spin_hydration.setSingleStep(0.5)
         self.spin_hydration.setValue(70.0)
         self.spin_hydration.setSuffix(" %")
@@ -446,6 +534,7 @@ class PizzaCalculatorWindow(QMainWindow):
         adv_layout.addWidget(QLabel("Sól morska:"), 1, 0)
         self.spin_salt = QDoubleSpinBox()
         self.spin_salt.setRange(1.8, 3.5)
+        self.spin_salt.setDecimals(1)
         self.spin_salt.setSingleStep(0.1)
         self.spin_salt.setValue(2.8)
         self.spin_salt.setSuffix(" %")
@@ -459,6 +548,7 @@ class PizzaCalculatorWindow(QMainWindow):
         adv_layout.addWidget(QLabel("Temp. pokojowa:"), 2, 0)
         self.spin_temp_rt = QDoubleSpinBox()
         self.spin_temp_rt.setRange(15.0, 32.0)
+        self.spin_temp_rt.setDecimals(1)
         self.spin_temp_rt.setSingleStep(0.5)
         self.spin_temp_rt.setValue(21.0)
         self.spin_temp_rt.setSuffix(" °C")
@@ -467,6 +557,7 @@ class PizzaCalculatorWindow(QMainWindow):
         adv_layout.addWidget(QLabel("Temp. lodówki:"), 3, 0)
         self.spin_temp_ct = QDoubleSpinBox()
         self.spin_temp_ct.setRange(2.0, 8.0)
+        self.spin_temp_ct.setDecimals(1)
         self.spin_temp_ct.setSingleStep(0.5)
         self.spin_temp_ct.setValue(4.0)
         self.spin_temp_ct.setSuffix(" °C")
@@ -481,10 +572,12 @@ class PizzaCalculatorWindow(QMainWindow):
         adv_layout.addWidget(self.combo_knead, 4, 1, 1, 2)
 
         # Olive oil toggle (Home oven feature)
-        self.check_oil = QCheckBox("Dodaj oliwę (rekomendowane do piekarnika domowego)")
-        self.check_oil.setStyleSheet("font-size: 11px; color: #CBD5E0;")
+        self.check_oil = QCheckBox("Dodaj oliwę (do piekarnika domowego)")
+        self.check_oil.setStyleSheet("color: #CBD5E0;")
         self.spin_oil = QDoubleSpinBox()
         self.spin_oil.setRange(0.0, 3.0)
+        self.spin_oil.setDecimals(1)
+        self.spin_oil.setMaximumWidth(140)
         self.spin_oil.setSingleStep(0.5)
         self.spin_oil.setValue(1.5)
         self.spin_oil.setSuffix(" %")
@@ -499,18 +592,15 @@ class PizzaCalculatorWindow(QMainWindow):
         # Group 3: Target Bake Time for Timeline
         group_time = QGroupBox("3. Planowana Data i Godzina Pieczenia")
         time_layout = QHBoxLayout(group_time)
-        self.dt_bake = QDateTimeEdit(datetime.now().replace(minute=0, second=0))
+        self.dt_bake = QDateTimeEdit()
         self.dt_bake.setCalendarPopup(True)
         self.dt_bake.setDisplayFormat("yyyy-MM-dd HH:mm")
-        # default to 19:00 today or tomorrow
-        init_time = datetime.now()
-        target_hour = 19
-        if init_time.hour >= 18:
-            init_time = init_time.replace(
-                day=init_time.day + 1, hour=target_hour, minute=0
-            )
-        else:
-            init_time = init_time.replace(hour=target_hour, minute=0)
+        # Default: the nearest 19:00 that still leaves time for the default
+        # 4h RT + 20h CT schedule (otherwise the plan would start in the past).
+        now = datetime.now()
+        init_time = now.replace(hour=19, minute=0, second=0, microsecond=0)
+        while init_time - timedelta(hours=4.0 + 20.0 + 1.0) < now:
+            init_time += timedelta(days=1)
         self.dt_bake.setDateTime(init_time)
         time_layout.addWidget(self.dt_bake)
 
@@ -565,7 +655,7 @@ class PizzaCalculatorWindow(QMainWindow):
         # Status & Advisory Box
         self.alert_box = QTextEdit()
         self.alert_box.setReadOnly(True)
-        self.alert_box.setMaximumHeight(150)
+        self.alert_box.setMinimumHeight(110)
         self.alert_box.setStyleSheet(
             """
             QTextEdit {
@@ -577,8 +667,10 @@ class PizzaCalculatorWindow(QMainWindow):
             }
             """
         )
-        tab_recipe_layout.addWidget(QLabel("Wskazówki technologiczne & Alerty:"))
-        tab_recipe_layout.addWidget(self.alert_box)
+        alert_header = QLabel("Wskazówki technologiczne i alerty:")
+        alert_header.setStyleSheet("font-weight: 700; color: #FBD38D;")
+        tab_recipe_layout.addWidget(alert_header)
+        tab_recipe_layout.addWidget(self.alert_box, stretch=1)
 
         # Recipe action buttons
         btn_box = QHBoxLayout()
@@ -593,7 +685,7 @@ class PizzaCalculatorWindow(QMainWindow):
         btn_box.addWidget(self.btn_recalc)
         tab_recipe_layout.addLayout(btn_box)
 
-        self.tabs.addTab(tab_recipe, "🍕 Receptura i Składniki")
+        self.tabs.addTab(tab_recipe, "🍕 Receptura")
 
         # Tab 2: Dynamic Schedule Timeline
         tab_sched = QWidget()
@@ -627,7 +719,7 @@ class PizzaCalculatorWindow(QMainWindow):
         btn_copy_sched.clicked.connect(self.copy_schedule_to_clipboard)
         tab_sched_layout.addWidget(btn_copy_sched)
 
-        self.tabs.addTab(tab_sched, "⏱️ Harmonogram Pieczenia")
+        self.tabs.addTab(tab_sched, "⏱️ Harmonogram")
 
         # Tab 3: Caputo Nuvola Masterclass Guide
         tab_guide = QWidget()
@@ -652,10 +744,14 @@ class PizzaCalculatorWindow(QMainWindow):
         self._populate_masterclass_guide()
         tab_guide_layout.addWidget(self.guide_text)
 
-        self.tabs.addTab(tab_guide, "🎓 Kompendium Caputo Nuvola")
+        self.tabs.addTab(tab_guide, "🎓 Kompendium Nuvola")
+        self.tabs.setTabToolTip(0, "Receptura i składniki")
+        self.tabs.setTabToolTip(1, "Harmonogram pieczenia krok po kroku")
+        self.tabs.setTabToolTip(2, "Kompendium wiedzy o mące Caputo Nuvola")
 
         # Layout Assembly
-        main_layout.addWidget(left_container, stretch=1)
+        left_scroll.setMinimumWidth(left_container.minimumSizeHint().width() + 14)
+        main_layout.addWidget(left_scroll, stretch=1)
         main_layout.addWidget(self.tabs, stretch=1)
 
         # Wire Up Signals for Instant Live Calculation
@@ -758,7 +854,7 @@ class PizzaCalculatorWindow(QMainWindow):
             water_temp_desc = "Woda letnia / pokojowa"
 
         self.card_water_temp.update_values(
-            f"{res.recommended_water_temp_c:.1f} °C", water_temp_desc
+            f"{res.recommended_water_temp_c:.1f} °C", water_temp_desc, water_temp_color
         )
 
         self.card_total.update_values(
@@ -768,6 +864,13 @@ class PizzaCalculatorWindow(QMainWindow):
 
         # Update Alert / Pro-Tip Box
         alert_html = []
+        if res.schedule and res.schedule[0].timestamp < datetime.now():
+            start = res.schedule[0].timestamp.strftime("%d.%m %H:%M")
+            alert_html.append(
+                "<p style='color: #FC8181; margin: 3px 0;'>⚠️ <b>Uwaga:</b> "
+                f"harmonogram musiałby się zacząć w przeszłości ({start}). "
+                "Przesuń godzinę pieczenia na później albo skróć czasy RT/CT.</p>"
+            )
         if res.warnings:
             for w in res.warnings:
                 alert_html.append(

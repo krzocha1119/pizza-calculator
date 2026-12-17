@@ -185,10 +185,13 @@ def generate_schedule(
             appretto_hours = total_rt * 0.6
             puntata_rt_hours = total_rt - appretto_hours
 
-    # Folds take the first part of the puntata (2-3 sets every 15 min).
-    folds_hours = min(0.75, puntata_rt_hours * 0.5)
-    # Staglio is done in the last ~20 min of the puntata.
-    staglio_hours = min(1.0 / 3.0, (puntata_rt_hours - folds_hours) * 0.5)
+    # Strengthening folds happen at the start of the puntata: short sets
+    # (about a minute each) every 15 min, with the dough resting covered in between.
+    fold_window_min = min(30.0, puntata_rt_hours * 60.0 * 0.5)
+    fold_count = min(3, 1 + int(fold_window_min // 15))
+    last_fold_offset_h = (fold_count - 1) * 0.25
+    # Staglio is done in the last ~15-20 min of the puntata.
+    staglio_hours = min(1.0 / 3.0, (puntata_rt_hours - last_fold_offset_h) * 0.5)
 
     bake_time = base_time
     appretto_start = bake_time - timedelta(hours=appretto_hours)
@@ -196,7 +199,8 @@ def generate_schedule(
     puntata_end = fridge_in_time  # == appretto_start when ct == 0
     puntata_start_time = puntata_end - timedelta(hours=puntata_rt_hours)
     staglio_time = puntata_end - timedelta(hours=staglio_hours)
-    rest_time = puntata_start_time + timedelta(hours=folds_hours)
+    fold_times = [puntata_start_time + timedelta(minutes=15 * i) for i in range(fold_count)]
+    last_fold_time = fold_times[-1]
     knead_start_time = puntata_start_time - timedelta(minutes=20)
     prep_time = knead_start_time - timedelta(minutes=15)
 
@@ -206,6 +210,12 @@ def generate_schedule(
         if h and m:
             return f"{h} h {m} min"
         return f"{h} h" if h else f"{m} min"
+
+    def hm(t: datetime) -> str:
+        return t.strftime("%H:%M")
+
+    def join_pl(items: list[str]) -> str:
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " i " + items[-1]
 
     steps: list[ScheduleStep] = []
 
@@ -227,6 +237,7 @@ def generate_schedule(
             timestamp=knead_start_time,
             title="Mieszanie i wyrabianie (Impastamento)",
             description=(
+                f"Masz na to ok. 20 minut – do {hm(puntata_start_time)}. "
                 "Wsyp mąkę Caputo Nuvola do misy. Stopniowo wlewaj wodę z drożdżami. "
                 "Gdy ciasto się połączy, dodaj sól i powoli dolewaj pozostałe 20% wody (metoda 'a filo'). "
                 "Wyrabiaj do uzyskania gładkiego, elastycznego ciasta (test okna glutenowego). "
@@ -236,29 +247,42 @@ def generate_schedule(
         )
     )
 
+    rest_left = (puntata_end - timedelta(hours=staglio_hours) - last_fold_time).total_seconds() / 3600
+    has_rest_step = rest_left >= 0.15  # skip a "rest" of just a few minutes
+
+    series_word = "serię" if fold_count == 1 else "serie"
+    fold_desc = (
+        f"Puntata to pierwszy odpoczynek ciasta w temperaturze pokojowej ({inputs.rt_temp_c}°C): "
+        f"trwa łącznie {fmt_h(puntata_rt_hours)}, do {hm(puntata_end)}. Ciasto przez ten czas głównie "
+        f"leży przykryte. Na początku zrób {fold_count} krótk{'ą' if fold_count == 1 else 'ie'} "
+        f"{series_word} złożeń: o {join_pl([hm(t) for t in fold_times])}. "
+        "Jedna seria trwa ok. minuty: na lekko naoliwionym blacie chwyć brzeg ciasta, rozciągnij go "
+        "i załóż na środek, obróć ciasto i powtórz 3-4 razy (coil fold / slap & fold). "
+    )
+    if fold_count > 1:
+        fold_desc += "Między seriami przykryj ciasto i nic przy nim nie rób. "
+    if not has_rest_step:
+        fold_desc += "Po ostatniej serii uformuj gładką kulę i zostaw przykrytą do staglio. "
+    fold_desc += "Złożenia wzmacniają luźne ciasto o wysokiej hydratacji."
+
     steps.append(
         ScheduleStep(
             timestamp=puntata_start_time,
-            title="Puntata – start: składanie wzmacniające (Pieghe di rinforzo)",
-            description=(
-                f"Od tej chwili ciasto leży w temperaturze pokojowej ({inputs.rt_temp_c}°C) "
-                f"– puntata trwa łącznie {fmt_h(puntata_rt_hours)}. Przez pierwsze {fmt_h(folds_hours)} "
-                "wykonaj 2-3 serie złożeń (coil fold lub slap & fold) co ok. 15 minut na lekko "
-                "naoliwionym blacie, aby nadać strukturę wysokiej hydratacji."
-            ),
+            title="Puntata – złożenia wzmacniające (Pieghe di rinforzo)",
+            description=fold_desc,
             stage_type="rest",
         )
     )
 
-    rest_left = puntata_rt_hours - folds_hours - staglio_hours
-    if rest_left >= 0.15:  # skip a "rest" of just a few minutes
+    if has_rest_step:
         steps.append(
             ScheduleStep(
-                timestamp=rest_time,
-                title="Puntata – odpoczynek w bloku",
+                timestamp=last_fold_time,
+                title="Puntata – ciasto odpoczywa w pojemniku",
                 description=(
-                    "Uformuj gładką kulę, umieść w szczelnym, lekko naoliwionym pojemniku "
-                    f"i zostaw pod przykryciem na {fmt_h(rest_left)}. Drożdże rozpoczną łagodną fermentację."
+                    "Zaraz po ostatniej serii złożeń uformuj gładką kulę i przełóż ją do szczelnego, "
+                    f"lekko naoliwionego pojemnika. Zostaw przykrytą na {fmt_h(rest_left)} "
+                    f"(do {hm(staglio_time)}) – teraz nic przy cieście nie robisz, drożdże powoli startują."
                 ),
                 stage_type="rest",
             )

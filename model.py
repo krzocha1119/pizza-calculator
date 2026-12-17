@@ -159,41 +159,64 @@ def generate_schedule(
     total_rt = inputs.rt_hours
     ct = inputs.ct_hours
 
-    # Professional staging split:
-    # Appretto (balls at room temp before baking): 3.5h optimal, or 70% of RT if RT < 5h
+    # Room-temperature (RT) time is split into puntata (bulk rise, starts right
+    # after kneading and includes the strengthening folds) and appretto (final
+    # rise of the balls right before baking).
+    #
+    # With cold maturation the dough is balled BEFORE it goes into the fridge
+    # (staglio -> balls in the fridge -> balls warm up and rise 3-4 h). Dividing a
+    # cold 4 °C block straight out of the fridge is hard on the gluten, and freshly
+    # formed balls would then need 5-6 h to relax, which the RT budget rarely allows.
     if ct > 0:
-        appretto_hours = min(max(2.5, total_rt * 0.7), 4.5)
-        puntata_rt_hours = max(0.5, total_rt - appretto_hours)
+        # 3-4 h appretto after the fridge, the rest of RT for the puntata.
+        appretto_hours = min(4.0, max(3.0, total_rt - 2.0))
+        puntata_rt_hours = total_rt - appretto_hours
+        if puntata_rt_hours < 0.75:
+            # Very short RT: split proportionally (a warning is shown elsewhere).
+            puntata_rt_hours = total_rt * 0.25
+            appretto_hours = total_rt - puntata_rt_hours
     else:
-        # Pure RT fermentation
+        # Pure RT fermentation (AVPN style): bulk rise, staglio, appretto in boxes.
         appretto_hours = max(2.0, total_rt * 0.6)
         puntata_rt_hours = max(1.0, total_rt - appretto_hours)
+        # The minimums above must never stretch the plan beyond the RT time the
+        # user entered (the yeast amount is calculated for exactly that RT).
+        if appretto_hours + puntata_rt_hours > total_rt:
+            appretto_hours = total_rt * 0.6
+            puntata_rt_hours = total_rt - appretto_hours
 
-    # The minimums above must never stretch the plan beyond the RT time the user
-    # entered (the yeast amount is calculated for exactly that RT). For very short
-    # RT, split it proportionally instead.
-    if appretto_hours + puntata_rt_hours > total_rt:
-        appretto_share = 0.7 if ct > 0 else 0.6
-        appretto_hours = total_rt * appretto_share
-        puntata_rt_hours = total_rt - appretto_hours
+    # Folds take the first part of the puntata (2-3 sets every 15 min).
+    folds_hours = min(0.75, puntata_rt_hours * 0.5)
+    # Staglio is done in the last ~20 min of the puntata.
+    staglio_hours = min(1.0 / 3.0, (puntata_rt_hours - folds_hours) * 0.5)
 
     bake_time = base_time
-    staglio_time = bake_time - timedelta(hours=appretto_hours)
-    fridge_out_time = staglio_time
-    fridge_in_time = fridge_out_time - timedelta(hours=ct)
-    puntata_start_time = fridge_in_time - timedelta(hours=puntata_rt_hours)
-    knead_start_time = puntata_start_time - timedelta(minutes=45)
+    appretto_start = bake_time - timedelta(hours=appretto_hours)
+    fridge_in_time = appretto_start - timedelta(hours=ct)
+    puntata_end = fridge_in_time  # == appretto_start when ct == 0
+    puntata_start_time = puntata_end - timedelta(hours=puntata_rt_hours)
+    staglio_time = puntata_end - timedelta(hours=staglio_hours)
+    rest_time = puntata_start_time + timedelta(hours=folds_hours)
+    knead_start_time = puntata_start_time - timedelta(minutes=20)
+    prep_time = knead_start_time - timedelta(minutes=15)
+
+    def fmt_h(hours: float) -> str:
+        total_min = int(round(hours * 60))
+        h, m = divmod(total_min, 60)
+        if h and m:
+            return f"{h} h {m} min"
+        return f"{h} h" if h else f"{m} min"
 
     steps: list[ScheduleStep] = []
 
     steps.append(
         ScheduleStep(
-            timestamp=knead_start_time,
+            timestamp=prep_time,
             title="Przygotowanie składników & Woda",
             description=(
-                f"Odmierz mąkę Caputo Nuvola, sól i świeże drożdże. "
-                f"Schłodź/przygotuj wodę do wyliczonej temperatury. "
-                f"Rozpuść świeże drożdże w ok. 80% ilości wody."
+                "Odmierz mąkę Caputo Nuvola, sól i świeże drożdże. "
+                "Schłodź/przygotuj wodę do wyliczonej temperatury. "
+                "Rozpuść świeże drożdże w ok. 80% ilości wody."
             ),
             stage_type="prep",
         )
@@ -201,8 +224,8 @@ def generate_schedule(
 
     steps.append(
         ScheduleStep(
-            timestamp=knead_start_time + timedelta(minutes=15),
-            title="Mieszanie i wyrabianie (Incordatura)",
+            timestamp=knead_start_time,
+            title="Mieszanie i wyrabianie (Impastamento)",
             description=(
                 "Wsyp mąkę Caputo Nuvola do misy. Stopniowo wlewaj wodę z drożdżami. "
                 "Gdy ciasto się połączy, dodaj sól i powoli dolewaj pozostałe 20% wody (metoda 'a filo'). "
@@ -215,52 +238,68 @@ def generate_schedule(
 
     steps.append(
         ScheduleStep(
-            timestamp=knead_start_time + timedelta(minutes=35),
-            title="Składanie wzmacniające (Pieghe di rinforzo)",
+            timestamp=puntata_start_time,
+            title="Puntata – start: składanie wzmacniające (Pieghe di rinforzo)",
             description=(
-                "Przełóż ciasto na lekko naoliwiony blat. Wykonaj 2-3 serie złożeń (coil fold lub slap & fold) "
-                "w odstępach 15 minut, aby nadać strukturę wysokiej hydratacji Caputo Nuvola."
+                f"Od tej chwili ciasto leży w temperaturze pokojowej ({inputs.rt_temp_c}°C) "
+                f"– puntata trwa łącznie {fmt_h(puntata_rt_hours)}. Przez pierwsze {fmt_h(folds_hours)} "
+                "wykonaj 2-3 serie złożeń (coil fold lub slap & fold) co ok. 15 minut na lekko "
+                "naoliwionym blacie, aby nadać strukturę wysokiej hydratacji."
             ),
             stage_type="rest",
         )
     )
 
-    steps.append(
-        ScheduleStep(
-            timestamp=puntata_start_time,
-            title="Puntata (Pierwszy odpoczynek w bloku)",
-            description=(
-                f"Uformuj gładką kulę, umieść w szczelnym pojemniku i pozostaw w temperaturze pokojowej "
-                f"({inputs.rt_temp_c}°C) na {puntata_rt_hours:.1f} godz. Drożdże rozpoczną łagodną fermentację."
-            ),
-            stage_type="rest",
+    rest_left = puntata_rt_hours - folds_hours - staglio_hours
+    if rest_left >= 0.15:  # skip a "rest" of just a few minutes
+        steps.append(
+            ScheduleStep(
+                timestamp=rest_time,
+                title="Puntata – odpoczynek w bloku",
+                description=(
+                    "Uformuj gładką kulę, umieść w szczelnym, lekko naoliwionym pojemniku "
+                    f"i zostaw pod przykryciem na {fmt_h(rest_left)}. Drożdże rozpoczną łagodną fermentację."
+                ),
+                stage_type="rest",
+            )
         )
-    )
 
     if ct > 0:
         steps.append(
             ScheduleStep(
-                timestamp=fridge_in_time,
-                title="Maturazione a freddo (Dojrzewanie w lodówce)",
+                timestamp=staglio_time,
+                title="Staglio (Kulkowanie) – przed lodówką",
                 description=(
-                    f"Wstaw szczelnie zamknięty pojemnik do lodówki ({inputs.ct_temp_c}°C) na {ct:.1f} godz. "
-                    f"W tym czasie enzymy (proteazy i amylazy) rozbijają skrobie na cukry proste, "
-                    f"budując głęboki smak i zapewniając lekkość trawienia."
+                    f"Podziel ciasto szpachelką na równe porcje po {inputs.ball_weight_g:.0f}g. "
+                    "Wykonaj staranną pirlaturę (zamknięcie kuli od spodu), aby napiąć powierzchnię. "
+                    "Ułóż kulki w szczelnych pojemnikach lub skrzynce (cassetta) z odstępami – w lodówce urosną."
+                ),
+                stage_type="staglio",
+            )
+        )
+        steps.append(
+            ScheduleStep(
+                timestamp=fridge_in_time,
+                title="Maturazione a freddo (Kulki do lodówki)",
+                description=(
+                    f"Wstaw szczelnie zamknięte kulki do lodówki ({inputs.ct_temp_c}°C) na {fmt_h(ct)}. "
+                    "W tym czasie enzymy (proteazy i amylazy) rozbijają skrobie na cukry proste, "
+                    "budując głęboki smak i zapewniając lekkość trawienia."
                 ),
                 stage_type="cold",
             )
         )
-
         steps.append(
             ScheduleStep(
-                timestamp=fridge_out_time,
-                title="Wyjęcie z lodówki & Staglio (Kulkowanie)",
+                timestamp=appretto_start,
+                title="Wyjęcie kulek z lodówki & Appretto",
                 description=(
-                    f"Wyjmij ciasto z chłodu. Podziel na równe porcje po {inputs.ball_weight_g:.0f}g. "
-                    f"Wykonaj staranną pirlaturę (zamknięcie kuli od spodu), aby napiąć powierzchnię. "
-                    f"Umieść kulki w skrzynce (cassetta per pizza) podsypanej odrobiną semoli."
+                    "Wyjmij pojemniki z kulkami, ale ich NIE otwieraj i nie przekładaj kulek. "
+                    f"Zostaw je w temperaturze pokojowej ({inputs.rt_temp_c}°C) na {fmt_h(appretto_hours)}. "
+                    "Kulki muszą się ogrzać do min. 18-20°C, zrelaksować i wyraźnie urosnąć – "
+                    "zimne ciasto kurczy się i rwie przy rozciąganiu."
                 ),
-                stage_type="staglio",
+                stage_type="rest",
             )
         )
     else:
@@ -270,23 +309,22 @@ def generate_schedule(
                 title="Staglio (Kulkowanie)",
                 description=(
                     f"Podziel wyrośnięte ciasto na kęsy po {inputs.ball_weight_g:.0f}g. "
-                    f"Wykonaj pirlaturę i zamknij kulki w szczelnym pojemniku na końcowy rozrost."
+                    "Wykonaj pirlaturę i ułóż kulki w szczelnym pojemniku lub skrzynce (cassetta) z odstępami."
                 ),
                 stage_type="staglio",
             )
         )
-
-    steps.append(
-        ScheduleStep(
-            timestamp=staglio_time,
-            title="Appretto (Końcowe wyrastanie kulek)",
-            description=(
-                f"Pozostaw kulki w temperaturze pokojowej ({inputs.rt_temp_c}°C) na {appretto_hours:.1f} godz. "
-                f"Kulki muszą się ogrzać do min. 18-20°C, zrelaksować i podwoić objętość, tworząc puszyste cornicione."
-            ),
-            stage_type="rest",
+        steps.append(
+            ScheduleStep(
+                timestamp=appretto_start,
+                title="Appretto (Końcowe wyrastanie kulek)",
+                description=(
+                    f"Pozostaw kulki pod przykryciem w temperaturze pokojowej ({inputs.rt_temp_c}°C) "
+                    f"na {fmt_h(appretto_hours)}. Kulki zrelaksują się i wyraźnie urosną, tworząc puszyste cornicione."
+                ),
+                stage_type="rest",
+            )
         )
-    )
 
     steps.append(
         ScheduleStep(
@@ -359,11 +397,14 @@ def calculate_pizza_recipe(inputs: PizzaCalculationInput) -> PizzaCalculationRes
     # Caputo Nuvola domain checks (W 270-290, P/L 0.50-0.60)
     total_fermentation_hours = inputs.rt_hours + inputs.ct_hours
 
-    if total_fermentation_hours > 48.0:
+    # Mulino Caputo (Nuvola product page): ideally ~72 h for a classic dough,
+    # i.e. ~48 h in the fridge + ~24 h at ~22 °C. Warn only beyond that.
+    if total_fermentation_hours > 72.0 or inputs.ct_hours > 48.0:
         warnings.append(
-            "Caputo Nuvola (W 270-290) ma optymalne okno dojrzewania 18-36h. "
-            f"Czas {total_fermentation_hours:.0f}h może osłabić siatkę glutenową przez nadmierną proteolizę. "
-            "Utrzymuj lodówkę w temperaturze bezwzględnie poniżej 4°C, aby zapobiec opadnięciu ciasta."
+            "Mulino Caputo podaje dla Nuvoli ok. 72 h dojrzewania łącznie (ok. 48 h w lodówce "
+            f"+ ok. 24 h w ~22°C). Plan {inputs.ct_hours:.0f} h w lodówce / {total_fermentation_hours:.0f} h łącznie "
+            "wychodzi poza to okno – grozi nadmierną proteolizą (ciasto słabnie i się rwie). "
+            "Pilnuj, by lodówka miała stabilnie 3-4°C."
         )
     elif total_fermentation_hours < 8.0 and inputs.ct_hours == 0:
         warnings.append(
@@ -379,8 +420,8 @@ def calculate_pizza_recipe(inputs: PizzaCalculationInput) -> PizzaCalculationRes
         )
     elif inputs.hydration_pct < 65.0:
         pro_tips.append(
-            "Caputo Nuvola została stworzona do wysokiej hydratacji (68-72%). "
-            "Przy niższej hydratacji cornicione nie uzyska spektakularnej puszystości (canotto)."
+            "Nuvola dobrze znosi wyższą hydratację – przepisy na tej mące zwykle mieszczą się "
+            "w ok. 63-75%, najczęściej ok. 70%. Przy niższej hydratacji cornicione będzie mniej puszyste."
         )
 
     if inputs.ct_hours > 0 and inputs.rt_hours < 3.0:

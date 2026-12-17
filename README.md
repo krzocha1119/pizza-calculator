@@ -30,8 +30,8 @@ Aplikację można uruchomić na kilka sposobów:
 ### 1. Dlaczego Caputo Nuvola (W 270–290, P/L 0.50–0.60)?
 - **Odmiana**: Mąka pszenna miękka Tipo "0" z 12.5% zawartością białka, opracowana we współpracy z mistrzem Vincenzo Capuano.
 - **Cornicione a Canotto**: Posiada unikalne właściwości pęcznienia skrobi i akumulacji dwutlenku węgla w strukturze pęcherzykowej rantu.
-- **Optymalna hydratacja**: **68% – 72%** (domyślnie 70%).
-- **Okno dojrzałości**: 18 do 36 godzin (maksymalnie 48 godzin w lodówce 4°C). Przetrzymywanie mąki o W ~280 powyżej 48h prowadzi do nadmiernej proteolizy (rozkładu wiązań glutenowych przez enzymy), co grozi opadnięciem rantu i rwaniem się ciasta przy stesurze.
+- **Hydratacja**: przepisy na Nuvoli mieszczą się zwykle w ok. **63% – 75%**, najczęściej ok. 70% (domyślnie 70%). Producent nie podaje zakresu.
+- **Czas dojrzewania**: według [Mulino Caputo](https://www.mulinocaputo.it/prodotti/nuvola/) Nuvola nadaje się do długich odpoczynków; dla klasycznego ciasta idealnie ok. **72 h** (ok. 48 h w lodówce + ok. 24 h w ~22°C). Kalkulator ostrzega powyżej 48 h w lodówce lub 72 h łącznie – dłużej grozi nadmierna proteoliza (rozkład glutenu przez enzymy), ciasto słabnie i rwie się przy stesurze.
 
 ### 2. Wyłącznie Świeże Drożdże (Lievito di Birra Fresco)
 - Brak martwych komórek drożdżowych (glutationu obecnego w drożdżach suchych), dzięki czemu siatka glutenowa pozostaje zwarta.
@@ -56,13 +56,16 @@ Dla mikserów planetarnych generujących 7–8°C tarcia, kalkulator zaleca uży
    - Stopniowo, cienkim strumieniem (*a filo*) dolewaj pozostałe 20% wody, pozwalając ciastu odklejać się od misy.
 2. **Pieghe di Rinforzo (Składania)**:
    - 2–3 serie złożeń *coil fold* lub *slap & fold* w odstępach 15 minut na lekko naoliwionym blacie.
-3. **Puntata & Maturazione**:
-   - 1–2h w bloku w temperaturze pokojowej, następnie zamknięty pojemnik do chłodni (4°C) na czas CT.
-4. **Staglio & Appretto**:
-   - Dzielenie szpachelką na porcje (zalecane **270g** dla stylu canotto).
+3. **Puntata**:
+   - Zwykle 1–2 h w bloku w temperaturze pokojowej (składania wykonuje się na jej początku).
+4. **Staglio – przed lodówką**:
+   - Pod koniec puntaty dzielenie szpachelką na porcje (zalecane **270g** dla stylu canotto).
    - Naciąganie kulki ruchem obrotowym (*pirlatura*) i szczelne zamknięcie spodu.
-   - **Kluczowe**: Garowanie kulek w temperaturze pokojowej przez min. **3–4 godziny** przed pieczeniem. Ciasto musi osiągnąć 18–20°C, aby gluten się zrelaksował, a pęcherze gazu mogły rosnąć.
-5. **Stesura na Semoli Rimacinata**:
+   - Kulki w zamkniętych pojemnikach / skrzynce do lodówki (4°C) na czas CT. Zimnego bloku prosto z lodówki nie dzielimy – jest sztywny, a świeże kulki potrzebowałyby potem 5–6 h na rozluźnienie.
+5. **Appretto**:
+   - **Kluczowe**: Kulki po wyjęciu z lodówki garują w temperaturze pokojowej przez **3–4 godziny** przed pieczeniem, bez otwierania pojemnika. Ciasto musi osiągnąć 18–20°C, aby gluten się zrelaksował, a pęcherze gazu mogły rosnąć.
+   - Przy fermentacji bez lodówki (styl AVPN): puntata, staglio, a potem appretto w skrzynkach w temperaturze pokojowej.
+6. **Stesura na Semoli Rimacinata**:
    - Zakaz wałka! Rozciągaj opuszkami palców, delikatnie wypychając gaz ze środka do brzegu (pozostawiając 1.5–2 cm nietykalnego rantu).
    - Używaj wyłącznie semoli di grano duro rimacinata – nie pali się w wysokich temperaturach pieca (450°C+).
 

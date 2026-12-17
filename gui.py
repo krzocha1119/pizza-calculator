@@ -526,7 +526,7 @@ class PizzaCalculatorWindow(QMainWindow):
         self.spin_hydration.setSuffix(" %")
         adv_layout.addWidget(self.spin_hydration, 0, 1)
 
-        hydr_hint = QLabel("(Caputo Nuvola: optymalnie 68-72%)")
+        hydr_hint = QLabel("(przepisy na Nuvoli: zwykle 63-75%)")
         hydr_hint.setStyleSheet("font-size: 11px; color: #A0AEC0;")
         adv_layout.addWidget(hydr_hint, 0, 2)
 
@@ -955,8 +955,9 @@ class PizzaCalculatorWindow(QMainWindow):
         <ul>
             <li><b>Siła (W):</b> 270 ÷ 290 – średnio-wysoka siła. Zapewnia doskonałą stabilność pęcherzy gazowych.</li>
             <li><b>Stosunek elastyczności (P/L):</b> 0.50 ÷ 0.60 – optymalnie zrównoważony. Ciasto jest bardzo rozciągliwe (wysoka rozciągliwość), nie kurczy się podczas stesury i nie rwie pod własnym ciężarem.</li>
-            <li><b>Białko:</b> 12.50% – wysoka jakość glutenu umożliwiająca wiązanie wody na poziomie 68-72%.</li>
-            <li><b>Okno dojrzałości:</b> 18 do 36 godzin (maksymalnie 48h w lodówce 3-4°C). Przetrzymywanie powyżej 48h prowadzi do degradacji siatki przez proteolizę enzymatyczną.</li>
+            <li><b>Białko:</b> 12.50% – wysoka jakość glutenu umożliwiająca wysoką hydratację – przepisy na Nuvoli mieszczą się zwykle w ok. 63-75%, najczęściej ok. 70%.</li>
+            <li><b>Czas dojrzewania:</b> Mulino Caputo podaje, że Nuvola nadaje się do długich odpoczynków, a dla klasycznego ciasta idealnie ok. 72 h
+            (ok. 48 h w lodówce + ok. 24 h w ~22°C). Dłuższe przetrzymywanie grozi degradacją siatki glutenowej przez proteolizę enzymatyczną.</li>
         </ul>
 
         <h3 style='color: #ED8936;'>2. Dlaczego Wyłącznie Świeże Drożdże (Lievito di Birra Fresco)?</h3>
@@ -987,9 +988,11 @@ class PizzaCalculatorWindow(QMainWindow):
 
         <h3 style='color: #ED8936;'>6. Staglio, Pirlatura i Appretto</h3>
         <ul>
-            <li><b>Staglio:</b> Porcjuj ciasto szpachelką. Nie szarp kęsów ciasta rękami, aby nie uszkodzić wykształconych komórek gazowych.</li>
+            <li><b>Staglio:</b> Porcjuj ciasto szpachelką. Nie szarp kęsów ciasta rękami, aby nie uszkodzić wykształconych komórek gazowych.
+            Przy dojrzewaniu w lodówce kulkuj <b>pod koniec puntaty, przed lodówką</b> – zimny blok z lodówki jest sztywny, trudno go równo podzielić,
+            a świeżo uformowane kulki potrzebowałyby potem 5-6 h, żeby się zrelaksować.</li>
             <li><b>Pirlatura:</b> Zwiń kęs w kulkę, naciągając zewnętrzną powierzchnię po blacie ruchem obrotowym i zaciskając spód.</li>
-            <li><b>Appretto:</b> Po wyjęciu z lodówki kulki muszą garować w szczelnej skrzynce (cassetta) przez min. 3-4 godziny w temperaturze pokojowej. <b>NIGDY nie rozciągaj zimnego ciasta!</b> Zimne ciasto stawia opór, kurczy się i pęka.</li>
+            <li><b>Appretto:</b> Po wyjęciu z lodówki kulki muszą garować w szczelnej skrzynce (cassetta) przez min. 3-4 godziny w temperaturze pokojowej – bez otwierania i przekładania. <b>NIGDY nie rozciągaj zimnego ciasta!</b> Zimne ciasto stawia opór, kurczy się i pęka.</li>
         </ul>
 
         <h3 style='color: #ED8936;'>7. Mistrzowska Stesura (Otwieranie) – Zakaz Wałka!</h3>

@@ -123,6 +123,24 @@ class TestPizzaCalculatorModel(unittest.TestCase):
             stamps = [s.timestamp for s in sched]
             self.assertEqual(stamps, sorted(stamps))
 
+    def test_cold_schedule_balls_before_fridge(self) -> None:
+        """With cold maturation, staglio happens before the fridge and balls get 3-4 h appretto."""
+        target = datetime(2026, 11, 15, 19, 0, 0)
+        for rt in (4.0, 5.0, 6.0, 8.0):
+            inp = PizzaCalculationInput(rt_hours=rt, ct_hours=20.0, target_bake_time=target)
+            sched = calculate_pizza_recipe(inp).schedule
+            types = [s.stage_type for s in sched]
+            self.assertLess(types.index("staglio"), types.index("cold"), msg=f"RT={rt}")
+            self.assertEqual(types.count("staglio"), 1)
+            cold = sched[types.index("cold")]
+            appretto_start = sched[types.index("cold") + 1].timestamp
+            self.assertAlmostEqual(
+                (appretto_start - cold.timestamp).total_seconds() / 3600, 20.0, delta=0.01
+            )
+            appretto_h = (target - appretto_start).total_seconds() / 3600
+            self.assertGreaterEqual(appretto_h, 3.0, msg=f"RT={rt}")
+            self.assertLessEqual(appretto_h, 4.0, msg=f"RT={rt}")
+
 
 if __name__ == "__main__":
     unittest.main()

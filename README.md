@@ -40,6 +40,25 @@ Instalator `PizzaCalculator-Setup-<wersja>.exe` (PyInstaller + Inno Setup, bez u
   powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
   ```
 
+### 🍎 macOS (natywna aplikacja SwiftUI)
+
+W katalogu [`macos/`](macos/) jest natywna wersja na macOS 26+ w SwiftUI z interfejsem Liquid Glass. Liczy dokładnie to samo co `model.py` (port 1:1), a interfejs jest przeprojektowany pod kuchnię:
+
+- **Receptura** – lista do ważenia z odhaczaniem składników, woda od razu rozbita na 80% na start i 20% „a filo”.
+- **Harmonogram** – oś czasu z dniami i godzinami, znacznikiem „Teraz” i eksportem kroków do Kalendarza (z przypomnieniami).
+- **Termin pieczenia** – wybór dnia („Dziś / Jutro / Pojutrze…”) i godziny co 30 min; gdy nie zdążysz, aplikacja proponuje najwcześniejszy możliwy termin.
+- Systemowy jasny/ciemny motyw, polskie menu ze skrótami (⌘1–3 widoki, ⇧⌘C kopiuj recepturę, ⌘E do Kalendarza), zapamiętywanie ustawień.
+
+Wymaga Xcode 26+ (Swift 6.2). Budowanie `Kalkulator Pizzy.app` (wynik w `macos/build/`):
+```bash
+cd macos && scripts/build-app.sh
+```
+Testy (w tym porównanie z modelem Pythona na 308 losowych zestawach parametrów):
+```bash
+cd macos && swift test
+```
+Po zmianie `model.py` odśwież dane porównawcze: `python3 scripts/make_fixtures.py` (z katalogu `macos/`).
+
 ---
 
 ## 🔬 Matematyczny Model Fermentacji & Specyfika Caputo Nuvola

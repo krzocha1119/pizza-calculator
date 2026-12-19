@@ -153,12 +153,12 @@ QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
     background-color: #3A475C;
 }
 QAbstractSpinBox::up-arrow {
-    image: url(@ICONS@/arrow-up.svg);
+    image: url("@ICONS@/arrow-up.svg");
     width: 10px;
     height: 6px;
 }
 QAbstractSpinBox::down-arrow, QComboBox::down-arrow, QDateTimeEdit::down-arrow {
-    image: url(@ICONS@/arrow-down.svg);
+    image: url("@ICONS@/arrow-down.svg");
     width: 10px;
     height: 6px;
 }
@@ -707,7 +707,7 @@ class PizzaCalculatorWindow(QMainWindow):
                 border: 1px solid #2D3748;
                 border-radius: 6px;
                 color: #E2E8F0;
-                font-family: monospace, monospace;
+                font-family: "Cascadia Mono", Consolas, "DejaVu Sans Mono", "Courier New", monospace;
                 font-size: 12px;
                 padding: 12px;
             }
@@ -1008,6 +1008,17 @@ class PizzaCalculatorWindow(QMainWindow):
 
 def run_gui() -> None:
     """Launch the pizza calculator desktop application."""
+    if sys.platform == "win32":
+        # Own taskbar group + icon instead of the generic python.exe one.
+        try:
+            import ctypes
+
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "PizzaCalculator.CaputoNuvola"
+            )
+        except (AttributeError, OSError):
+            pass
+
     app = QApplication(sys.argv)
     app.setApplicationName("Neapolitan Pizza Calculator")
     app.setStyle("Fusion")

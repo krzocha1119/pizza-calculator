@@ -1,0 +1,47 @@
+name: Windows installer
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run tests
+        shell: pwsh
+        run: |
+          # tests import `pizza_calculator.*`, so expose the checkout under that name
+          $Stage = Join-Path $env:RUNNER_TEMP "src"
+          New-Item -ItemType Directory -Force $Stage | Out-Null
+          New-Item -ItemType Junction -Path (Join-Path $Stage "pizza_calculator") -Target $PWD | Out-Null
+          $env:PYTHONPATH = $Stage
+          python -m unittest -v pizza_calculator.test_calculator
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PizzaCalculator-Setup
+          path: dist/PizzaCalculator-Setup-*.exe
+
+      - name: Attach to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/PizzaCalculator-Setup-*.exe

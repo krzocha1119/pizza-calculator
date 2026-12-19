@@ -23,6 +23,23 @@ Aplikację można uruchomić na kilka sposobów:
 3. **Z menu programów systemu (GNOME / KDE / Bazzite):**
    - Szukaj: `Kalkulator Pizzy Neapolitańskiej`
 
+### 🪟 Windows (instalator .exe)
+
+Gotowy instalator leży w repozytorium: **[`installer/PizzaCalculator-Setup-1.0.0.exe`](installer/PizzaCalculator-Setup-1.0.0.exe)** – wystarczy go skopiować na Windowsa 10/11 (x64) i uruchomić.
+
+Instalator `PizzaCalculator-Setup-<wersja>.exe` (PyInstaller + Inno Setup, bez uprawnień administratora, skrót w menu Start i opcjonalnie na pulpicie) buduje się:
+
+- **automatycznie na GitHubie** – workflow `.github/workflows/windows-installer.yml` (ręcznie z zakładki *Actions* albo po wypchnięciu taga `v*`; plik `.exe` trafia do artefaktów / release),
+- **lokalnie na Linuksie (Wine w kontenerze podman)** – nic nie jest instalowane w systemie; pierwsze uruchomienie przygotowuje Wine + Pythona + Inno Setup w `~/.cache/pizza-calc-wine` (kilka minut), kolejne trwają ok. minuty:
+  ```bash
+  packaging/windows/build_with_wine.sh
+  ```
+  Wynik: `installer/PizzaCalculator-Setup-<wersja>.exe`.
+- **lokalnie na Windowsie** – wymaga Pythona 3.11+ i Inno Setup 6 (`winget install JRSoftware.InnoSetup`):
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
+  ```
+
 ---
 
 ## 🔬 Matematyczny Model Fermentacji & Specyfika Caputo Nuvola
